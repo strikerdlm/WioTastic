@@ -67,10 +67,14 @@ def setup_mqtt_client():
         client.loop_start()
         # Connection status is handled by on_connect callback, which can also log
         return client
+    except ValueError as exc:
+        print(f"MQTT configuration error: {exc}")
+        return None
     except Exception as e:
         print(f"MQTT Setup Error: {e}")
         log_activity("mqtt_setup_exception", {"error": str(e), "traceback": traceback.format_exc() if DEBUG else "Set DEBUG for traceback"})
-        if DEBUG: import traceback; traceback.print_exc()
+        if DEBUG:
+            traceback.print_exc()
         return None
 
 # --- End MQTT Client Setup ---
@@ -125,7 +129,8 @@ def log_activity(event_type: str, details: dict):
         LOG_FILE.flush() # Flush after each write
     except Exception as e:
         print(f"[CRITICAL LOG ERROR] Failed to write log entry. Event: {event_type}, Error: {e}")
-        if DEBUG: import traceback; traceback.print_exc()
+        if DEBUG:
+            traceback.print_exc()
 # --- End Logging Setup ---
 
 def list_available_serial_ports():

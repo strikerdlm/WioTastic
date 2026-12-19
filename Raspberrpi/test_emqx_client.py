@@ -16,6 +16,11 @@ class EmqxTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             broker.new_client()
 
+    @patch.dict(os.environ, {}, clear=True)
+    def test_gateway_continues_without_mqtt_login(self):
+        from wio_to_meshtastic import setup_mqtt_client
+        self.assertIsNone(setup_mqtt_client())
+
     @patch.dict(os.environ, {"MQTT_USERNAME": "unit", "MQTT_PASSWORD": "dummy"}, clear=True)
     @patch("emqx_client.mqtt.Client")
     def test_verified_tls_and_websockets(self, constructor):
