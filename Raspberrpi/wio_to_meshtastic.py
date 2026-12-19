@@ -6,9 +6,8 @@ import time
 import argparse
 import os
 import json
-from dotenv import load_dotenv
+from emqx_client import HOST, PORT, new_client
 import paho.mqtt.client as paho
-from paho import mqtt
 import datetime # Added for logging timestamps
 import base64 # Added for PSK decoding
 import traceback # Moved import traceback to the top
@@ -35,21 +34,21 @@ def on_connect(client, userdata, flags, rc, properties=None):
     if rc == 0:
         if DEBUG: print("MQTT: Connected successfully.")
         mqtt_connected = True
-        log_activity("mqtt_connected", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": rc})
+        log_activity("mqtt_connected", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": str(rc)})
     else:
         print(f"MQTT: Connection failed with code {rc}")
         mqtt_connected = False
-        log_activity("mqtt_connect_failed", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": rc, "flags": flags})
+        log_activity("mqtt_connect_failed", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": str(rc), "flags": str(flags)})
 
-def on_publish(client, userdata, mid, properties=None):
+def on_publish(client, userdata, mid, reason_code, properties):
     if DEBUG: print(f"MQTT: Published message with mid {mid}")
     log_activity("mqtt_published_ack", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "message_id": mid})
 
-def on_disconnect(client, userdata, rc, properties=None):
+def on_disconnect(client, userdata, disconnect_flags, rc, properties):
     global mqtt_connected
     print(f"MQTT: Disconnected with result code {rc}")
     mqtt_connected = False
-    log_activity("mqtt_disconnected_event", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": rc})
+    log_activity("mqtt_disconnected_event", {"client_id": client._client_id.decode() if client._client_id else "Unknown", "result_code": str(rc)})
     # Optionally, you can attempt to reconnect here
     # if rc != 0:
     #     print("MQTT: Unexpected disconnection. Attempting to reconnect...")
@@ -58,48 +57,24 @@ def on_disconnect(client, userdata, rc, properties=None):
 def setup_mqtt_client():
     global mqtt_client
     try:
-        # Ensure .env is in the same directory as this script or adjust path
-        dotenv_path = os.path.join(os.path.dirname(__file__), '.env')
-        env_loaded = False
-        if os.path.exists(dotenv_path):
-            load_dotenv(dotenv_path)
-            env_loaded = True
-        else:
-            if DEBUG: print(f"MQTT: .env file not found at {dotenv_path}. Trying to load from current dir or environment vars.")
-            load_dotenv() # Tries current dir or already set env vars
-            # Check if still loaded after attempting default paths
-            if os.getenv("HIVEMQ_CLUSTER_URL"): # Check one var as proxy for successful load
-                 env_loaded = True
-
-        log_activity("mqtt_setup_env_load", {"dotenv_path_checked": dotenv_path, "env_loaded_successfully": env_loaded})
-            
-        cluster_url = os.getenv("HIVEMQ_CLUSTER_URL")
-        username = os.getenv("HIVEMQ_USERNAME")
-        password = os.getenv("HIVEMQ_PASSWORD")
-
-        if not all([cluster_url, username, password]):
-            print("MQTT Error: Missing one or more credentials. Please check .env file (HIVEMQ_CLUSTER_URL, HIVEMQ_USERNAME, HIVEMQ_PASSWORD) or environment variables.")
-            log_activity("mqtt_setup_error", {"reason": "Missing credentials", "needed": ["HIVEMQ_CLUSTER_URL", "HIVEMQ_USERNAME", "HIVEMQ_PASSWORD"]})
-            return None
-
-        client = paho.Client(client_id="wio_to_meshtastic_bridge", userdata=None, protocol=paho.MQTTv5)
+        client = new_client("wio_to_meshtastic_bridge")
         client.on_connect = on_connect
         client.on_publish = on_publish
         client.on_disconnect = on_disconnect
 
-        client.tls_set(tls_version=mqtt.client.ssl.PROTOCOL_TLS)
-        client.username_pw_set(username, password)
-        
-        if DEBUG: print(f"MQTT: Attempting to connect to broker at {cluster_url}:8883")
-        log_activity("mqtt_connect_attempt", {"cluster_url": cluster_url, "port": 8883, "client_id":"wio_to_meshtastic_bridge"})
-        client.connect(cluster_url, 8883)
+        log_activity("mqtt_connect_attempt", {"cluster_url": HOST, "port": PORT, "client_id": "wio_to_meshtastic_bridge"})
+        client.connect(HOST, PORT)
         client.loop_start()
         # Connection status is handled by on_connect callback, which can also log
         return client
+    except ValueError as exc:
+        print(f"MQTT configuration error: {exc}")
+        return None
     except Exception as e:
         print(f"MQTT Setup Error: {e}")
         log_activity("mqtt_setup_exception", {"error": str(e), "traceback": traceback.format_exc() if DEBUG else "Set DEBUG for traceback"})
-        if DEBUG: import traceback; traceback.print_exc()
+        if DEBUG:
+            traceback.print_exc()
         return None
 
 # --- End MQTT Client Setup ---
@@ -154,7 +129,8 @@ def log_activity(event_type: str, details: dict):
         LOG_FILE.flush() # Flush after each write
     except Exception as e:
         print(f"[CRITICAL LOG ERROR] Failed to write log entry. Event: {event_type}, Error: {e}")
-        if DEBUG: import traceback; traceback.print_exc()
+        if DEBUG:
+            traceback.print_exc()
 # --- End Logging Setup ---
 
 def list_available_serial_ports():

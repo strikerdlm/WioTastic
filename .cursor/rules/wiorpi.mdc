@@ -34,7 +34,7 @@ Absolutely! Here are **clear, actionable rules and recommendations** for your pr
 ### **B. MQTT Broker**
 
 - **For a free, reliable cloud broker:**  
-  Use [HiveMQ Cloud Free Tier](https://www.hivemq.com/mqtt-cloud-broker/) or [Mosquitto test server](https://test.mosquitto.org/).
+  Use authenticated EMQX Cloud with server certificate verification.
 - **For local dashboarding:**  
   Optionally install Mosquitto locally:  
   ```bash
@@ -63,7 +63,7 @@ Absolutely! Here are **clear, actionable rules and recommendations** for your pr
 
 ## **4. MQTT Topic and Payload Rules**
 
-- **Topic:** Use a unique topic for your project, e.g., `wio/envbox/data`.
+- **Topic:** Use a unique topic for your project, e.g., `wio/environmental_station/data`.
 - **Payload:** Publish the entire data block as a JSON object, e.g.:
   ```json
   {
@@ -90,7 +90,7 @@ Absolutely! Here are **clear, actionable rules and recommendations** for your pr
 - **Recommended App:** [IoT MQTT Panel (Free)](https://apps.apple.com/us/app/iot-mqtt-panel/id6466780124)
 - **Setup:**  
   - Add your MQTT broker details.
-  - Subscribe to your topic (e.g., `wio/envbox/data`).
+  - Subscribe to your topic (e.g., `wio/environmental_station/data`).
   - Add panels for each variable.
 
 ### **B. For Web Browser**
@@ -129,12 +129,12 @@ Add this to your `wio_to_meshtastic.py` after parsing a data block:
 import paho.mqtt.client as mqtt
 import json
 
-mqtt_broker = "broker.hivemq.com"
-mqtt_port = 1883
-mqtt_topic = "wio/envbox/data"
+from emqx_client import HOST, PORT, new_client
 
-client = mqtt.Client()
-client.connect(mqtt_broker, mqtt_port, 60)
+mqtt_topic = "wio/environmental_station/data"
+client = new_client()
+client.connect(HOST, PORT, 60)
+client.loop_start()
 
 def publish_to_mqtt(data_dict):
     client.publish(mqtt_topic, json.dumps(data_dict))
@@ -161,7 +161,7 @@ Call `publish_to_mqtt(data_dict)` after parsing each data block.
 
 | Component         | Tool/Service                | Free | Platform      | Link/Docs                                                                 |
 |-------------------|----------------------------|------|--------------|---------------------------------------------------------------------------|
-| MQTT Broker       | HiveMQ Cloud, Mosquitto     | Yes  | Cloud/Local  | [HiveMQ Cloud](https://www.hivemq.com/mqtt-cloud-broker/)                 |
+| MQTT Broker | EMQX Cloud | Yes | Cloud | [EMQX](https://docs.emqx.com/en/cloud/latest/) |
 | MQTT Dashboard    | IoT MQTT Panel             | Yes  | iOS/Android  | [IoT MQTT Panel](https://apps.apple.com/us/app/iot-mqtt-panel/id6466780124)|
 | MQTT Dashboard    | Node-RED Dashboard         | Yes  | Web          | [Node-RED Dashboard](https://nodered.org/docs/ui/)                        |
 | Mesh Network      | Meshtastic Python API      | Yes  | Pi/Linux     | [Meshtastic MQTT Integration](https://meshtastic.org/docs/software/integrations/mqtt/) |

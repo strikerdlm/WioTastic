@@ -4,5 +4,5 @@ pypubsub
 tabulate
 protobuf
 rich
-paho-mqtt
+paho-mqtt>=2.1,<3
 python-dotenv
