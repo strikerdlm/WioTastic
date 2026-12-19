@@ -1,9 +1,7 @@
 print("DEBUG: Script started.")
 
-import paho.mqtt.client as paho
-from paho import mqtt
 import os
-from dotenv import load_dotenv
+from emqx_client import HOST, PORT, new_client
 import json
 import time
 from collections import deque
@@ -116,7 +114,7 @@ def on_message(client, userdata, msg):
     except Exception as e:
         add_log_message(f"Error processing message: {e}", "ERROR")
 
-def on_disconnect(client, userdata, rc, properties=None):
+def on_disconnect(client, userdata, disconnect_flags, rc, properties):
     connection_status["connected"] = False
     connection_status["status_text"] = f"Disconnected (rc: {rc})"
     add_log_message(f"Disconnected from MQTT Broker (rc: {rc})", "WARN")
@@ -124,40 +122,20 @@ def on_disconnect(client, userdata, rc, properties=None):
 
 def main_mqtt_client_loop():
     print("DEBUG: main_mqtt_client_loop started (Simplified - No Rich UI).")
-    dotenv_path = os.path.join(os.path.dirname(__file__), '.env')
-    add_log_message(f"Calculated .env path: {dotenv_path}", "DEBUG")
-
-    if os.path.exists(dotenv_path):
-        add_log_message(f".env file found at {dotenv_path}. Attempting to load.", "DEBUG")
-        load_dotenv(dotenv_path)
-        test_url_after_load = os.getenv("HIVEMQ_CLUSTER_URL")
-        add_log_message(f"Loaded .env from {dotenv_path}. HIVEMQ_CLUSTER_URL is {'SET' if test_url_after_load else 'NOT SET'}.", "DEBUG")
-    else:
-        add_log_message(f".env file NOT found at {dotenv_path}. Will rely on pre-set environment variables.", "WARN")
-
-    cluster_url = os.getenv("HIVEMQ_CLUSTER_URL")
-    username = os.getenv("HIVEMQ_USERNAME")
-    password = os.getenv("HIVEMQ_PASSWORD")
-    connection_status["broker_url"] = cluster_url or "Not Set"
-
-    add_log_message(f"Credentials after attempting load: URL set: {bool(cluster_url)}, User set: {bool(username)}, Pass set: {bool(password)}", "DEBUG")
-
-    if not all([cluster_url, username, password]):
-        add_log_message("CRITICAL: Missing MQTT credentials (URL, Username, or Password). Cannot connect. Please check .env file or environment variables.", "CRITICAL")
-        print("[CRITICAL] MQTT Error: Missing credentials. Script cannot connect. Check logs.")
+    connection_status["broker_url"] = HOST
+    try:
+        client = new_client(f"cli_dashboard_subscriber_{os.getpid()}")
+    except (ValueError, OSError) as exc:
+        add_log_message(f"MQTT configuration error: {exc}", "CRITICAL")
         return
 
-    client = paho.Client(client_id=f"cli_dashboard_subscriber_{os.getpid()}", userdata=None, protocol=paho.MQTTv5)
     client.on_connect = on_connect
     client.on_message = on_message
     client.on_disconnect = on_disconnect
 
-    client.tls_set(tls_version=mqtt.client.ssl.PROTOCOL_TLS)
-    client.username_pw_set(username, password)
-
-    add_log_message(f"Attempting to connect to broker: {cluster_url}:8883...", "INFO")
+    add_log_message(f"Attempting to connect to broker: {HOST}:{PORT}...", "INFO")
     try:
-        client.connect(cluster_url, 8883, keepalive=60)
+        client.connect(HOST, PORT, keepalive=60)
         client.loop_start()
         
         add_log_message("MQTT client loop started. Waiting for messages...", "INFO")

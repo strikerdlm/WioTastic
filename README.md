@@ -2,6 +2,14 @@
 
 This project integrates a Wio Terminal for environmental sensing with a Raspberry Pi for data processing, Meshtastic network communication, and potentially as a Meshtastic router.
 
+## EMQX Cloud
+
+Use the deployment's **Access Control → Client Authentication** page to create an MQTT username and password with the required topic permissions. Keep deployment API keys separate. The default broker is `k49f61ff.aka.us-east-1.emqxsl.com` with verified TLS on port `8883`. WebSocket clients use `wss://k49f61ff.aka.us-east-1.emqxsl.com:8084/mqtt`. The [EMQX Serverless guide](https://docs.emqx.com/en/cloud/latest/deployments/port_guide_serverless.html) covers SNI and authentication.
+
+Install `requirements.txt` and copy `Raspberrpi/.env.example` to `Raspberrpi/.env`. Set `MQTT_USERNAME` and `MQTT_PASSWORD` locally. Use a fresh login when migrating. A previously tracked `.env` will be removed on update, so preserve any local settings separately before pulling. The MQTT v5 publisher and subscriber share `wio/environmental_station/data`. Set `MQTT_TRANSPORT=websockets` for WSS, leaving `MQTT_PORT` unset for automatic selection. The clients load the [EMQX CA](https://assets.emqx.com/data/emqxsl-ca.crt) from the script directory.
+
+From `Raspberrpi/` run `python -m unittest test_emqx_client` for offline tests. Run `python mqtt_subscriber.py` to watch the feed and `python wio_to_meshtastic.py` on the sensor gateway.
+
 **Wio Terminal (`Wioterminal/` directory):**
 *   The `Environmental_box.ino` sketch configures the Wio Terminal as a comprehensive environmental data logger.
 *   It collects data from various sensors, including:
@@ -26,12 +34,7 @@ This project integrates a Wio Terminal for environmental sensing with a Raspberr
 **MQTT Integration (via `wio_to_meshtastic.py`):**
 *   The `wio_to_meshtastic.py` script now supports publishing sensor data to an MQTT broker.
 *   This allows for integration with various IoT dashboards and services (e.g., Node-RED, IoT MQTT Panel, Adafruit IO).
-*   **Configuration:** To enable MQTT publishing, create a `.env` file in the `Raspberrpi/` directory with your HiveMQ Cloud (or other MQTT broker) credentials:
-    ```env
-    HIVEMQ_CLUSTER_URL=your_cluster_url_here
-    HIVEMQ_USERNAME=your_username_here
-    HIVEMQ_PASSWORD=your_password_here
-    ```
+*   **Configuration** – Use the [EMQX client settings](#emqx-cloud) in the private `Raspberrpi/.env` file.
 *   **Topic:** Data is published to the topic `wio/environmental_station/data` by default.
 *   **Payload:** The sensor data is published as a JSON object, for example:
     ```json
